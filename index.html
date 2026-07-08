@@ -1,0 +1,813 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciador de Relatórios de Miúdos - Suínos</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons para interface moderna -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Bibliotecas de Exportação -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            .print-card {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+            body {
+                background-color: white !important;
+            }
+        }
+        .page-single {
+            box-sizing: border-box;
+            page-break-inside: avoid;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-12">
+
+    <!-- Header Principal (no-print) -->
+    <header class="bg-gradient-to-r from-red-900 to-amber-800 text-white shadow-md no-print">
+        <div class="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="p-2 bg-white/10 rounded-lg">
+                    <i data-lucide="database" class="w-7 h-7 text-amber-300"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight">Setor de Miúdos • Suínos</h1>
+                    <p class="text-[11px] text-red-100">Controle Operacional Integrado, Histórico de Lotes e Pesagens do Dia</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4 text-xs">
+                <div class="flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded-full">
+                    <i data-lucide="calendar" class="w-3.5 h-3.5 text-amber-300"></i>
+                    <span id="header-date">--/--/----</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8 space-y-6">
+        
+        <!-- Notificações Toast -->
+        <div id="toast" class="hidden fixed bottom-5 right-5 bg-slate-900 text-white px-5 py-3 rounded-lg shadow-2xl flex items-center gap-3 z-50 transition-all duration-300 transform translate-y-10">
+            <i data-lucide="info" class="text-amber-400 w-5 h-5"></i>
+            <span id="toast-message" class="text-sm font-medium"></span>
+        </div>
+
+        <!-- SEÇÃO DE CONTROLE E PARAMETRIZAÇÃO (no-print) -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 no-print">
+            
+            <!-- Dados Atuais do Lote -->
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+                <div>
+                    <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                        <i data-lucide="sliders" class="w-3.5 h-3.5 text-red-700"></i> Parâmetros do Lote Atual
+                    </h3>
+                    
+                    <div class="grid grid-cols-2 gap-2 mb-2">
+                        <div>
+                            <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Identificação do Lote</label>
+                            <input type="text" id="lote-id" value="LOTE-SUIN-700A" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-red-500 focus:outline-none font-medium" oninput="atualizarCamposDocumento()">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Data do Relatório</label>
+                            <input type="date" id="lote-data" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs focus:ring-2 focus:ring-red-500 focus:outline-none font-medium" onchange="atualizarCamposDocumento()">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 mb-2">
+                        <div>
+                            <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Qtd. Abate (Total)</label>
+                            <input type="number" id="lote-abate" value="700" min="1" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-red-500 focus:outline-none font-bold text-slate-900" oninput="processarCalculosAbate()">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Desvio Inspeção</label>
+                            <input type="number" id="lote-desviados" value="15" min="0" class="w-full bg-red-50 border border-red-300 text-red-900 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-red-500 focus:outline-none font-bold" oninput="processarCalculosAbate()">
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Responsável</label>
+                        <div class="relative">
+                            <input type="text" id="lote-responsavel" value="" placeholder="Nome do Responsável" class="w-full bg-slate-50 border border-slate-300 rounded-lg pl-8 pr-2.5 py-1.5 text-xs focus:ring-2 focus:ring-red-500 focus:outline-none font-medium" oninput="atualizarCamposDocumento()">
+                            <i data-lucide="user" class="w-3.5 h-3.5 text-slate-400 absolute left-2 top-2.5"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center text-[11px]">
+                    <span class="text-slate-500">
+                        Efetivos na Linha: <strong id="lbl-efetivos" class="text-emerald-700 font-bold">685</strong>
+                    </span>
+                    <button onclick="salvarLoteNoHistorico()" class="bg-red-800 hover:bg-red-900 text-white font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 shadow-sm">
+                        <i data-lucide="save" class="w-3.5 h-3.5"></i> Salvar Registro
+                    </button>
+                </div>
+            </div>
+
+            <!-- Ajuste de Pesagens Individuais -->
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 lg:col-span-2 flex flex-col justify-between">
+                <div>
+                    <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                        <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-red-700"></i> Lançamento de Peso Real (kg)
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Selecione o Miúdo</label>
+                            <select id="select-produto" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-red-500 focus:outline-none">
+                                <!-- Preenchido por JS -->
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-medium text-slate-500 mb-0.5">Novo Peso Real (kg)</label>
+                            <div class="relative">
+                                <input type="number" id="input-peso-real" placeholder="Ex: 820.4" step="0.1" min="0" class="w-full bg-slate-50 border border-slate-300 rounded-lg pl-3 pr-7 py-1.5 text-xs focus:ring-2 focus:ring-red-500 focus:outline-none">
+                                <span class="absolute right-2.5 top-2 text-[10px] text-slate-400 font-semibold">kg</span>
+                            </div>
+                        </div>
+                        <div class="flex items-end">
+                            <button onclick="lancarNovoPeso()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-medium text-xs py-1.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-sm transition-colors">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Atualizar Peso
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-3 text-[11px] text-slate-500 leading-tight border-t border-slate-100 pt-3 flex flex-col sm:flex-row justify-between gap-2">
+                    <span>* Digite os valores de <strong>Peso Real (kg)</strong> diretamente na tabela abaixo para preenchimento rápido!</span>
+                    <button onclick="restaurarValoresPadrao()" class="text-red-700 hover:text-red-900 font-semibold self-start sm:self-auto flex items-center gap-0.5">
+                        <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Limpar Tudo para 0.0 kg
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- SEÇÃO DO HISTÓRICO DE RELATÓRIOS SALVOS (no-print) -->
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 no-print">
+            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                <i data-lucide="folder-open" class="w-3.5 h-3.5 text-amber-700"></i> Histórico de Relatórios Salvos (Memória Local)
+            </h3>
+            
+            <div id="historico-container" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-3 max-h-40 overflow-y-auto pr-1">
+                <!-- Preenchido dinamicamente -->
+            </div>
+        </div>
+
+        <!-- BARRA DE AÇÃO DO RELATÓRIO ATUAL (no-print) -->
+        <div class="flex flex-wrap justify-between items-center gap-3 no-print">
+            <div class="text-slate-600 text-xs">
+                <p>Abate Industrial Suíno • Monitorização e Gramagem de Subprodutos</p>
+            </div>
+            
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="exportarRelatorioPDF()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-3 py-2 rounded-lg shadow flex items-center gap-1.5 transition-all">
+                    <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Exportar PDF (1 pág)
+                </button>
+                <button onclick="exportarRelatorioWord()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3 py-2 rounded-lg shadow flex items-center gap-1.5 transition-all">
+                    <i data-lucide="file-code" class="w-3.5 h-3.5"></i> Exportar Word (1 pág)
+                </button>
+                <button onclick="exportarRelatorioImagem()" class="bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs px-3 py-2 rounded-lg shadow flex items-center gap-1.5 transition-all">
+                    <i data-lucide="image" class="w-3.5 h-3.5"></i> Salvar como Imagem
+                </button>
+            </div>
+        </div>
+
+        <!-- RELATÓRIO DOCUMENTAL (ESTRUTURA PARA PÁGINA ÚNICA) -->
+        <div id="documento-relatorio" class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 md:p-6 print-card relative page-single">
+            
+            <!-- Cabeçalho Técnico -->
+            <div class="border-b border-red-800 pb-3 mb-3">
+                <div class="flex flex-col md:flex-row justify-between md:items-end gap-3">
+                    <div>
+                        <span class="text-[10px] font-bold text-red-800 tracking-widest uppercase">Frigorífico & Abatedouro Industrial de Suínos</span>
+                        <h2 class="text-lg md:text-xl font-extrabold text-slate-900 mt-0.5 leading-tight">Relatório Técnico de Rendimento de Miúdos</h2>
+                        <p class="text-[10px] text-slate-500">Linha de Abate de Suínos • Controle de Rendimento</p>
+                    </div>
+                    <div class="text-left md:text-right text-[10px] text-slate-600 space-y-0.5 leading-tight">
+                        <p><strong>ID Relatório:</strong> <span class="font-mono text-slate-800" id="doc-id">--</span></p>
+                        <p><strong>Lote de Origem:</strong> <span class="font-semibold text-slate-800" id="doc-lote">--</span></p>
+                        <p><strong>Total Abatido:</strong> <span class="font-semibold text-slate-800" id="doc-total-abate">--</span> Cab. | 
+                           <strong>Desviado:</strong> <span class="font-semibold text-red-700" id="doc-desviados">--</span> Cab. | 
+                           <strong>Efetivo:</strong> <span class="font-bold text-emerald-800" id="doc-efetivos">--</span> Cab.</p>
+                        <p><strong>Responsável:</strong> <span class="font-semibold text-slate-800" id="doc-responsavel">--</span></p>
+                        <p><strong>Data de Emissão:</strong> <span class="font-semibold text-slate-800" id="doc-data">--</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Painel de KPIs Rápidos -->
+            <div class="grid grid-cols-4 gap-3 mb-4">
+                <div class="bg-slate-50 border border-slate-100 rounded-lg p-2 text-center">
+                    <span class="text-[9px] font-medium text-slate-500 block leading-none">Meta Total</span>
+                    <div class="flex items-baseline justify-center gap-0.5 mt-0.5">
+                        <span class="text-sm font-bold text-slate-900" id="kpi-total-meta">0.0</span>
+                        <span class="text-[9px] font-semibold text-slate-500">kg</span>
+                    </div>
+                </div>
+                <div class="bg-slate-50 border border-slate-100 rounded-lg p-2 text-center">
+                    <span class="text-[9px] font-medium text-slate-500 block leading-none">Real Obtido</span>
+                    <div class="flex items-baseline justify-center gap-0.5 mt-0.5">
+                        <span class="text-sm font-bold text-slate-900" id="kpi-total-real">0.0</span>
+                        <span class="text-[9px] font-semibold text-slate-500">kg</span>
+                    </div>
+                </div>
+                <div class="bg-slate-50 border border-slate-100 rounded-lg p-2 text-center">
+                    <span class="text-[9px] font-medium text-slate-500 block leading-none">Rendimento</span>
+                    <div class="flex items-center justify-center gap-1 mt-0.5">
+                        <span class="text-sm font-bold" id="kpi-porcentagem-total">0%</span>
+                        <span id="kpi-status-icon" class="inline-flex items-center rounded-full p-0.5 text-xs"></span>
+                    </div>
+                </div>
+                <div class="bg-slate-50 border border-slate-100 rounded-lg p-2 text-center">
+                    <span class="text-[9px] font-medium text-slate-500 block leading-none">Desvio Geral</span>
+                    <div class="flex items-baseline justify-center gap-0.5 mt-0.5">
+                        <span class="text-sm font-bold" id="kpi-desvio-total">0.0</span>
+                        <span class="text-[9px] font-semibold text-slate-500">kg</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabela Principal de Miúdos -->
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-200 border border-slate-200 rounded-lg overflow-hidden leading-tight">
+                    <thead class="bg-slate-100">
+                        <tr>
+                            <th scope="col" class="px-2 py-1.5 text-left text-[9px] font-bold text-slate-700 uppercase tracking-wider">Item / Subproduto (Suíno)</th>
+                            <th scope="col" class="px-2 py-1.5 text-center text-[9px] font-bold text-slate-700 uppercase tracking-wider w-24">Média Meta (g)</th>
+                            <th scope="col" class="px-2 py-1.5 text-right text-[9px] font-bold text-slate-700 uppercase tracking-wider w-24">Peso Meta (kg)</th>
+                            <th scope="col" class="px-2 py-1.5 text-right text-[9px] font-bold text-slate-700 uppercase tracking-wider w-24 bg-red-50/20">Peso Real (kg)</th>
+                            <th scope="col" class="px-2 py-1.5 text-center text-[9px] font-bold text-emerald-800 uppercase tracking-wider w-24 bg-emerald-50/50">Média Real (g)</th>
+                            <th scope="col" class="px-2 py-1.5 text-right text-[9px] font-bold text-slate-700 uppercase tracking-wider w-20">Desvio (kg)</th>
+                            <th scope="col" class="px-2 py-1.5 text-center text-[9px] font-bold text-slate-700 uppercase tracking-wider w-20">Percentagem</th>
+                            <th scope="col" class="px-2 py-1.5 text-center text-[9px] font-bold text-slate-700 uppercase tracking-wider w-20 no-print">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabela-corpo" class="bg-white divide-y divide-slate-150 text-[11px]">
+                        <!-- Preenchido via JS -->
+                    </tbody>
+                    <tfoot class="bg-slate-50 border-t border-slate-300 font-bold text-slate-900 text-[11px]">
+                        <tr id="tabela-total"></tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- Notas de Rodapé e Campo de Assinatura -->
+            <div class="mt-4 pt-3 border-t border-slate-200">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                    <div>
+                        <h4 class="text-[9px] font-bold text-slate-600 uppercase tracking-wider mb-1">Notas Técnicas:</h4>
+                        <ul class="text-[9px] text-slate-400 space-y-0.5 list-disc list-inside">
+                            <li><strong>Média Meta (g)</strong> / <strong>Média Real (g)</strong>: gramas programadas e obtidas por animal abatido.</li>
+                            <li><strong>Peso Meta (kg)</strong> = [Média Meta (g) × (Total Abatido - Desviado)] / 1000.</li>
+                            <li>Insira o <strong>Peso Real (kg)</strong> coletado no dia para calcular a eficiência de rendimento.</li>
+                            <li>A variação padrão tolerada no processo é de -3% a +5% do peso meta de rendimento.</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="flex flex-col items-center justify-end h-full pt-3 md:pt-0">
+                        <div class="w-56 border-b border-slate-400 text-center pb-0.5">
+                            <span class="text-[11px] text-slate-800 font-medium block font-mono min-h-[1.25rem]" id="doc-assinatura-nome"></span>
+                        </div>
+                        <span class="text-[9px] font-semibold text-slate-500 mt-1 uppercase tracking-wider">Responsável</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <footer class="bg-slate-900 text-slate-400 py-4 mt-8 no-print border-t border-slate-800 text-center text-[10px]">
+        <p>© 2026 Frigorífico Industrial S/A - Divisão de Suinocultura.</p>
+    </footer>
+
+    <!-- JS de Controle Geral -->
+    <script>
+        // Dados de rendimento padrão atualizados exatamente conforme especificações fornecidas
+        const miudosBaseSuinos = [
+            { id: "carne_cabeca", nome: "Carne de Cabeça", mediaCabecaGramas: 800 },
+            { id: "lingua", nome: "Língua", mediaCabecaGramas: 250 },
+            { id: "garganta", nome: "Garganta (Esôfago/Traqueia)", mediaCabecaGramas: 213 },
+            { id: "coracao", nome: "Coração", mediaCabecaGramas: 403 },
+            { id: "tripa", nome: "Tripa", mediaCabecaGramas: 1000 },
+            { id: "pe", nome: "Pé (Quatro Patas)", mediaCabecaGramas: 500 },
+            { id: "freio_lingual", nome: "Aparas do Freio Lingual", mediaCabecaGramas: 136 },
+            { id: "estomago", nome: "Estômago (Bucho Suíno)", mediaCabecaGramas: 136 },
+            { id: "mucosa_estomacal", nome: "Mucosa Estomacal", mediaCabecaGramas: 136 },
+            { id: "mucosa_intestinal", nome: "Mucosa Intestinal", mediaCabecaGramas: 550 },
+            { id: "diafragma", nome: "Diafragma", mediaCabecaGramas: 200 },
+            { id: "orelha", nome: "Orelha", mediaCabecaGramas: 280 },
+            { id: "rabo", nome: "Rabo", mediaCabecaGramas: 180 },
+            { id: "figado", nome: "Fígado", mediaCabecaGramas: 1600 }
+        ];
+
+        let dadosMiudos = [];
+        let totalAbate = 700;
+        let desviadosInspecao = 15;
+        let dataSelecionada = "";
+
+        window.onload = function() {
+            lucide.createIcons();
+            
+            // Define data padrão de hoje no seletor de dados
+            const dataHoje = new Date();
+            const formatadoAnoMesDia = dataHoje.toISOString().split('T')[0];
+            document.getElementById('lote-data').value = formatadoAnoMesDia;
+            document.getElementById('header-date').innerText = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' }).format(dataHoje);
+
+            restaurarValoresPadrao();
+            carregarHistoricoLocal();
+        };
+
+        // Inicializa as metas mantendo as gramas atualizadas e os pesos reais zerados!
+        function restaurarValoresPadrao() {
+            dadosMiudos = JSON.parse(JSON.stringify(miudosBaseSuinos));
+            
+            document.getElementById('lote-id').value = "LOTE-SUIN-700A";
+            document.getElementById('lote-abate').value = 700;
+            document.getElementById('lote-desviados').value = 15;
+            document.getElementById('lote-responsavel').value = "";
+            
+            processarCalculosAbate();
+            gerarOpcoesSelect();
+            atualizarCamposDocumento();
+        }
+
+        function gerarOpcoesSelect() {
+            const select = document.getElementById('select-produto');
+            select.innerHTML = '';
+            dadosMiudos.forEach(item => {
+                const opt = document.createElement('option');
+                opt.value = item.id;
+                opt.innerText = item.nome;
+                select.appendChild(opt);
+            });
+        }
+
+        // Sincroniza dados textuais com a área de visualização do documento
+        function atualizarCamposDocumento() {
+            const nomeResponsavel = document.getElementById('lote-responsavel').value || "";
+            document.getElementById('doc-responsavel').innerText = nomeResponsavel || "Não informado";
+            document.getElementById('doc-assinatura-nome').innerText = nomeResponsavel;
+            document.getElementById('doc-lote').innerText = document.getElementById('lote-id').value || "S/D";
+
+            const dataInput = document.getElementById('lote-data').value;
+            if (dataInput) {
+                const [ano, mes, dia] = dataInput.split('-');
+                document.getElementById('doc-data').innerText = `${dia}/${mes}/${ano}`;
+                dataSelecionada = dataInput;
+            } else {
+                document.getElementById('doc-data').innerText = "---";
+            }
+        }
+
+        // Realiza o cálculo do abate efetivo e escala as metas, deixando o peso real zerado (0.0)
+        function processarCalculosAbate() {
+            const inputAbate = document.getElementById('lote-abate');
+            const inputDesviados = document.getElementById('lote-desviados');
+            
+            let abate = parseInt(inputAbate.value);
+            let desviados = parseInt(inputDesviados.value);
+
+            if (isNaN(abate) || abate <= 0) { abate = 700; inputAbate.value = 700; }
+            if (isNaN(desviados) || desviados < 0) { desviados = 0; inputDesviados.value = 0; }
+            if (desviados > abate) {
+                mostrarToast("Atenção: Os desviados excedem o total!");
+                desviados = 0;
+                inputDesviados.value = 0;
+            }
+
+            totalAbate = abate;
+            desviadosInspecao = desviados;
+            let efetivos = abate - desviados;
+
+            document.getElementById('lbl-efetivos').innerText = efetivos;
+            document.getElementById('doc-total-abate').innerText = totalAbate;
+            document.getElementById('doc-desviados').innerText = desviadosInspecao;
+            document.getElementById('doc-efetivos').innerText = efetivos;
+            
+            atualizarCamposDocumento();
+
+            // Peso Real inicia estritamente zerado em 0.0 kg para preenchimento diário limpo
+            dadosMiudos.forEach(item => {
+                item.meta = parseFloat(((item.mediaCabecaGramas * efetivos) / 1000).toFixed(1));
+                item.real = 0.0;
+            });
+
+            renderizarTabela();
+        }
+
+        function lancarNovoPeso() {
+            const idItem = document.getElementById('select-produto').value;
+            const inputPeso = document.getElementById('input-peso-real');
+            const pesoReal = parseFloat(inputPeso.value);
+
+            if (isNaN(pesoReal) || pesoReal < 0) { mostrarToast("Insira um peso real válido."); return; }
+
+            const itemIndex = dadosMiudos.findIndex(item => item.id === idItem);
+            if (itemIndex !== -1) {
+                dadosMiudos[itemIndex].real = pesoReal;
+                renderizarTabela();
+                mostrarToast(`Peso de "${dadosMiudos[itemIndex].nome}" atualizado para ${pesoReal} kg!`);
+                inputPeso.value = '';
+            }
+        }
+
+        function editarGramasInline(idItem, inputElement) {
+            const novasGramas = parseFloat(inputElement.value);
+            if (isNaN(novasGramas) || novasGramas < 0) { renderizarTabela(); return; }
+            
+            const itemIndex = dadosMiudos.findIndex(item => item.id === idItem);
+            if (itemIndex !== -1) {
+                dadosMiudos[itemIndex].mediaCabecaGramas = novasGramas;
+                let efetivos = totalAbate - desviadosInspecao;
+                dadosMiudos[itemIndex].meta = parseFloat(((novasGramas * efetivos) / 1000).toFixed(1));
+                renderizarTabela();
+            }
+        }
+
+        function editarPesoRealInline(idItem, inputElement) {
+            const novoPeso = parseFloat(inputElement.value);
+            if (isNaN(novoPeso) || novoPeso < 0) { renderizarTabela(); return; }
+            const itemIndex = dadosMiudos.findIndex(item => item.id === idItem);
+            if (itemIndex !== -1) { 
+                dadosMiudos[itemIndex].real = novoPeso; 
+                renderizarTabela(); 
+            }
+        }
+
+        function editarPesoMetaInline(idItem, inputElement) {
+            const novaMeta = parseFloat(inputElement.value);
+            if (isNaN(novaMeta) || novaMeta < 0) { renderizarTabela(); return; }
+            const itemIndex = dadosMiudos.findIndex(item => item.id === idItem);
+            if (itemIndex !== -1) { dadosMiudos[itemIndex].meta = novaMeta; renderizarTabela(); }
+        }
+
+        function renderizarTabela() {
+            const tabelaCorpo = document.getElementById('tabela-corpo');
+            tabelaCorpo.innerHTML = '';
+            let totalMetaGeral = 0; let totalRealGeral = 0; let totalGramasGeral = 0; let totalRealGramasGeral = 0;
+            
+            let efetivos = totalAbate - desviadosInspecao;
+
+            dadosMiudos.forEach(item => {
+                const meta = item.meta; const real = item.real; const gramas = item.mediaCabecaGramas;
+                const desvio = parseFloat((real - meta).toFixed(1));
+                const porcentagem = meta > 0 ? parseFloat(((real / meta) * 100).toFixed(1)) : 0;
+                const realGramas = (efetivos > 0 && real > 0) ? parseFloat(((real * 1000) / efetivos).toFixed(1)) : 0;
+
+                totalMetaGeral += meta; totalRealGeral += real; totalGramasGeral += gramas; totalRealGramasGeral += realGramas;
+
+                let corClasseDesvio = "text-slate-600"; let bgBadge = "bg-slate-100 text-slate-800";
+                let statusIcon = '<i data-lucide="minus" class="w-3.5 h-3.5 text-slate-400 inline"></i>';
+
+                if (real > 0) {
+                    if (porcentagem < 97) {
+                        corClasseDesvio = "text-red-600 font-semibold"; bgBadge = "bg-red-100 text-red-800";
+                        statusIcon = '<i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-red-600 inline"></i>';
+                    } else if (porcentagem > 103) {
+                        corClasseDesvio = "text-amber-600 font-semibold"; bgBadge = "bg-amber-100 text-amber-800";
+                        statusIcon = '<i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-amber-600 inline"></i>';
+                    } else { 
+                        corClasseDesvio = "text-emerald-600 font-semibold"; bgBadge = "bg-emerald-100 text-emerald-800";
+                        statusIcon = '<i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-600 inline"></i>';
+                    }
+                } else {
+                    corClasseDesvio = "text-slate-400";
+                }
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition-colors";
+                tr.innerHTML = `
+                    <td class="px-2 py-1.5 font-semibold text-slate-900">${item.nome}</td>
+                    <td class="px-2 py-1.5 text-center font-mono no-print">
+                        <input type="number" step="1" value="${gramas}" class="w-14 text-center bg-blue-50/50 border border-blue-200 rounded px-1 py-0.5 text-xs focus:ring-1 font-bold text-slate-700" onchange="editarGramasInline('${item.id}', this)"> <span class="text-[9px] text-slate-400">g</span>
+                    </td>
+                    <td class="px-2 py-1.5 text-center font-mono hidden print:table-cell font-medium text-slate-600">${gramas} g</td>
+                    <td class="px-2 py-1.5 text-right font-mono no-print">
+                        <input type="number" step="0.1" value="${meta}" class="w-16 text-right bg-amber-50/50 border border-amber-200 rounded px-1 py-0.5 text-xs focus:ring-1 font-medium text-slate-700" onchange="editarPesoMetaInline('${item.id}', this)"> <span class="text-[9px] text-slate-400">kg</span>
+                    </td>
+                    <td class="px-2 py-1.5 text-right font-mono hidden print:table-cell font-semibold text-slate-700">${meta.toLocaleString('pt-BR', { minimumFractionDigits: 1 })} kg</td>
+                    <td class="px-2 py-1.5 text-right font-mono no-print">
+                        <input type="number" step="0.1" value="${real}" class="w-16 text-right bg-slate-50 border border-slate-350 rounded px-1 py-0.5 text-xs focus:ring-2 focus:ring-red-500 text-slate-950 font-bold" onchange="editarPesoRealInline('${item.id}', this)"> <span class="text-[9px] text-slate-400 font-normal">kg</span>
+                    </td>
+                    <td class="px-2 py-1.5 text-right font-mono hidden print:table-cell font-bold text-slate-900">${real.toLocaleString('pt-BR', { minimumFractionDigits: 1 })} kg</td>
+                    <td class="px-2 py-1.5 text-center font-bold font-mono text-emerald-800 bg-emerald-50/30 border-x border-slate-100">${realGramas.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} g</td>
+                    <td class="px-2 py-1.5 text-right font-mono ${corClasseDesvio}">${desvio > 0 ? '+' : ''}${desvio.toLocaleString('pt-BR', { minimumFractionDigits: 1 })} kg</td>
+                    <td class="px-2 py-1.5 text-center"><span class="px-1.5 py-0.5 inline-flex text-[10px] leading-tight font-bold rounded-full ${bgBadge}">${porcentagem}%</span></td>
+                    <td class="px-2 py-1.5 text-center text-xs font-semibold no-print"><div class="flex items-center justify-center gap-1">${statusIcon}</div></td>
+                `;
+                tabelaCorpo.appendChild(tr);
+            });
+
+            const desvioGeral = parseFloat((totalRealGeral - totalMetaGeral).toFixed(1));
+            const porcentagemGeral = totalMetaGeral > 0 ? parseFloat(((totalRealGeral / totalMetaGeral) * 100).toFixed(1)) : 0;
+            const footer = document.getElementById('tabela-total');
+            let bgPorcentagemRodape = "bg-slate-200 text-slate-800";
+            if (totalRealGeral > 0) {
+                bgPorcentagemRodape = porcentagemGeral < 97 ? "bg-red-200 text-red-900" : (porcentagemGeral > 103 ? "bg-amber-200 text-amber-900" : "bg-emerald-200 text-emerald-900");
+            }
+
+            footer.innerHTML = `
+                <td class="px-2 py-1.5 text-left font-bold text-slate-900">Total Consolidado</td>
+                <td class="px-2 py-1.5 text-center font-bold text-slate-600 font-mono">${totalGramasGeral.toLocaleString('pt-BR')} g</td>
+                <td class="px-2 py-1.5 text-right font-bold text-slate-900 font-mono">${totalMetaGeral.toLocaleString('pt-BR', { minimumFractionDigits: 1 })} kg</td>
+                <td class="px-2 py-1.5 text-right font-bold text-slate-900 font-mono">${totalRealGeral.toLocaleString('pt-BR', { minimumFractionDigits: 1 })} kg</td>
+                <td class="px-2 py-1.5 text-center font-bold font-mono text-emerald-900 bg-emerald-100/60 border-x border-slate-200">${totalRealGramasGeral.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} g</td>
+                <td class="px-2 py-1.5 text-right font-bold font-mono ${desvioGeral >= 0 ? 'text-emerald-700':'text-red-700'}">${desvioGeral > 0 ? '+' : ''}${desvioGeral.toLocaleString('pt-BR', { minimumFractionDigits: 1 })} kg</td>
+                <td class="px-2 py-1.5 text-center"><span class="px-2 py-0.5 inline-block text-[10px] leading-tight font-extrabold rounded-full ${bgPorcentagemRodape}">${porcentagemGeral}%</span></td>
+                <td class="px-2 py-1.5 no-print"></td>
+            `;
+
+            document.getElementById('kpi-total-meta').innerText = totalMetaGeral.toLocaleString('pt-BR', { minimumFractionDigits: 1 });
+            document.getElementById('kpi-total-real').innerText = totalRealGeral.toLocaleString('pt-BR', { minimumFractionDigits: 1 });
+            document.getElementById('kpi-porcentagem-total').innerText = `${porcentagemGeral}%`;
+            document.getElementById('kpi-desvio-total').innerText = `${desvioGeral > 0 ? '+' : ''}${desvioGeral.toLocaleString('pt-BR', { minimumFractionDigits: 1 })}`;
+            
+            document.getElementById('kpi-desvio-total').className = desvioGeral >= 0 ? "text-sm font-bold text-emerald-600" : "text-sm font-bold text-red-600";
+            document.getElementById('kpi-porcentagem-total').className = desvioGeral >= 0 ? "text-sm font-bold text-emerald-600" : "text-sm font-bold text-red-600";
+            document.getElementById('kpi-status-icon').innerHTML = desvioGeral >= 0 ? '<i data-lucide="trending-up" class="w-4 h-4 text-emerald-600"></i>' : '<i data-lucide="trending-down" class="w-4 h-4 text-red-600"></i>';
+
+            lucide.createIcons();
+        }
+
+        // HISTÓRICO LOCAL COM LOCALSTORAGE
+        function salvarLoteNoHistorico() {
+            const loteId = document.getElementById('lote-id').value.trim();
+            const dataRelatorio = document.getElementById('lote-data').value;
+            const responsavel = document.getElementById('lote-responsavel').value.trim();
+
+            if (!loteId) {
+                mostrarToast("Atenção: Defina a identificação do Lote antes de salvar!");
+                return;
+            }
+            if (!dataRelatorio) {
+                mostrarToast("Atenção: Defina uma data de relatório válida!");
+                return;
+            }
+
+            const registro = {
+                id: "REG-" + Date.now(),
+                loteId: loteId,
+                data: dataRelatorio,
+                responsavel: responsavel,
+                abateTotal: totalAbate,
+                desviados: desviadosInspecao,
+                miudos: dadosMiudos
+            };
+
+            let bancoDeDados = JSON.parse(localStorage.getItem('rendimento_miudos_db')) || [];
+            
+            const indexExistente = bancoDeDados.findIndex(item => item.loteId === loteId && item.data === dataRelatorio);
+            if (indexExistente !== -1) {
+                bancoDeDados[indexExistente] = registro;
+                mostrarToast("Lote existente atualizado com as novas pesagens!");
+            } else {
+                bancoDeDados.push(registro);
+                mostrarToast("Novo lote salvo no histórico local!");
+            }
+
+            localStorage.setItem('rendimento_miudos_db', JSON.stringify(bancoDeDados));
+            carregarHistoricoLocal();
+        }
+
+        function carregarHistoricoLocal() {
+            const container = document.getElementById('historico-container');
+            container.innerHTML = '';
+
+            const bancoDeDados = JSON.parse(localStorage.getItem('rendimento_miudos_db')) || [];
+
+            if (bancoDeDados.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full py-4 text-center text-xs text-slate-400">
+                        Nenhum relatório antigo salvo na memória. Preencha as pesagens e salve acima.
+                    </div>
+                `;
+                return;
+            }
+
+            bancoDeDados.sort((a, b) => new Date(b.data) - new Date(a.data));
+
+            bancoDeDados.forEach(registro => {
+                const [ano, mes, dia] = registro.data.split('-');
+                const dataFormatada = `${dia}/${mes}/${ano}`;
+
+                const div = document.createElement('div');
+                div.className = "bg-slate-50 border border-slate-200 rounded-lg p-2.5 flex justify-between items-center hover:bg-slate-100 transition-colors";
+                div.innerHTML = `
+                    <div class="cursor-pointer flex-1" onclick="carregarRegistroAtivo('${registro.id}')">
+                        <p class="text-xs font-bold text-slate-800 tracking-tight leading-tight">${registro.loteId}</p>
+                        <p class="text-[10px] text-slate-500 mt-0.5">Data: ${dataFormatada} • Efetivo: ${registro.abateTotal - registro.desviados}</p>
+                        <p class="text-[10px] text-slate-400 truncate">Responsável: ${registro.responsavel || "---"}</p>
+                    </div>
+                    <button onclick="deletarRegistroHistorico('${registro.id}')" class="text-slate-400 hover:text-red-700 p-1 rounded transition-colors" title="Deletar lote do histórico">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                `;
+                container.appendChild(div);
+            });
+
+            lucide.createIcons();
+        }
+
+        function carregarRegistroAtivo(id) {
+            const bancoDeDados = JSON.parse(localStorage.getItem('rendimento_miudos_db')) || [];
+            const registro = bancoDeDados.find(item => item.id === id);
+
+            if (registro) {
+                document.getElementById('lote-id').value = registro.loteId;
+                document.getElementById('lote-data').value = registro.data;
+                document.getElementById('lote-abate').value = registro.abateTotal;
+                document.getElementById('lote-desviados').value = registro.desviados;
+                document.getElementById('lote-responsavel').value = registro.responsavel;
+
+                totalAbate = registro.abateTotal;
+                desviadosInspecao = registro.desviados;
+                dadosMiudos = JSON.parse(JSON.stringify(registro.miudos));
+
+                let efetivos = totalAbate - desviadosInspecao;
+                document.getElementById('lbl-efetivos').innerText = efetivos;
+
+                atualizarCamposDocumento();
+                renderizarTabela();
+                mostrarToast(`Lote ${registro.loteId} carregado para visualização/edição!`);
+            }
+        }
+
+        function deletarRegistroHistorico(id) {
+            event.stopPropagation();
+            let bancoDeDados = JSON.parse(localStorage.getItem('rendimento_miudos_db')) || [];
+            bancoDeDados = bancoDeDados.filter(item => item.id !== id);
+            localStorage.setItem('rendimento_miudos_db', JSON.stringify(bancoDeDados));
+            carregarHistoricoLocal();
+            mostrarToast("Registro removido do histórico.");
+        }
+
+        function mostrarToast(mensagem) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').innerText = mensagem;
+            toast.classList.remove('hidden');
+            setTimeout(() => { toast.classList.remove('translate-y-10'); }, 10);
+            setTimeout(() => { toast.classList.add('translate-y-10'); setTimeout(() => { toast.classList.add('hidden'); }, 300); }, 3000);
+        }
+
+        // NOVO: CONVERSOR DE COMPONENTES INTERATIVOS PARA TEXTO PARA EXPORTAÇÃO IMPECÁVEL (Sem inputs vazios e sem quebras)
+        function gerarDocumentoLimpoParaExportar() {
+            const original = document.getElementById('documento-relatorio');
+            const clone = original.cloneNode(true);
+            
+            // Remove as marcações de 'no-print' se houver
+            clone.querySelectorAll('.no-print').forEach(el => el.remove());
+
+            // Substituir os Inputs do clone por seus valores reais do momento
+            const originalInputs = original.querySelectorAll('input');
+            const cloneInputs = clone.querySelectorAll('input');
+
+            cloneInputs.forEach((cloneInput, index) => {
+                const originalInput = originalInputs[index];
+                const valorAtual = originalInput.value || "0";
+                
+                // Formata o número de acordo com o contexto (gramas ou quilos)
+                let textoFormatado = valorAtual;
+                if (!isNaN(parseFloat(valorAtual))) {
+                    textoFormatado = parseFloat(valorAtual).toLocaleString('pt-BR');
+                }
+
+                // Cria elemento texto rígido para substituir o campo
+                const span = document.createElement('span');
+                span.className = "font-bold text-slate-800 font-mono text-xs";
+                span.innerText = textoFormatado;
+
+                // Captura se tinha unidade estática de apoio na célula
+                if (cloneInput.nextElementSibling && cloneInput.nextElementSibling.tagName === 'SPAN') {
+                    span.innerText += " " + cloneInput.nextElementSibling.innerText;
+                    cloneInput.nextElementSibling.remove(); // Remove tag de sufixo duplicada
+                }
+
+                const parent = cloneInput.parentNode;
+                parent.replaceChild(span, cloneInput);
+            });
+
+            // Forçar visibilidade das tabelas de impressão estática no clone
+            clone.querySelectorAll('.hidden.print\\:table-cell').forEach(cell => {
+                cell.classList.remove('hidden');
+            });
+
+            // Envolve em um container com largura ideal para evitar layout esmagado de celular
+            const containerFinal = document.createElement('div');
+            containerFinal.style.width = '1000px'; // Força largura desktop ideal no renderizador
+            containerFinal.style.padding = '20px';
+            containerFinal.style.backgroundColor = '#ffffff';
+            containerFinal.appendChild(clone);
+
+            return containerFinal;
+        }
+
+        // EXPORTAÇÕES OTIMIZADAS COM A TECNOLOGIA DE SUPRESSÃO DE CAMPOS
+        function exportarRelatorioPDF() {
+            const elementoTratado = gerarDocumentoLimpoParaExportar();
+            document.body.appendChild(elementoTratado); // Adiciona temporariamente fora de tela
+
+            const loteNome = document.getElementById('lote-id').value || "LOTE";
+            const opt = { 
+                margin: 8, 
+                filename: `Relatorio_Miudos_Suinos_${loteNome}.pdf`, 
+                image: { type: 'jpeg', quality: 0.98 }, 
+                html2canvas: { scale: 2, useCORS: true }, 
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } 
+            };
+            
+            mostrarToast("A processar e descarregar o PDF (Página única)...");
+            
+            html2pdf().set(opt).from(elementoTratado).save().then(() => { 
+                document.body.removeChild(elementoTratado);
+                mostrarToast("PDF descarregado com sucesso!"); 
+            });
+        }
+
+        function exportarRelatorioWord() {
+            const loteNome = document.getElementById('lote-id').value || "LOTE";
+            const dataDoc = document.getElementById('doc-data').innerText;
+            const totalAbateVal = document.getElementById('doc-total-abate').innerText;
+            const desviadosVal = document.getElementById('doc-desviados').innerText;
+            const efetivosVal = document.getElementById('doc-efetivos').innerText;
+            const respVal = document.getElementById('doc-responsavel').innerText || "";
+            const totalMetaKg = document.getElementById('kpi-total-meta').innerText;
+            const totalRealKg = document.getElementById('kpi-total-real').innerText;
+            const porcGeral = document.getElementById('kpi-porcentagem-total').innerText;
+            
+            let htmlWord = `<html><head><title>Relatorio Suinos</title><style>body { font-family: Arial, sans-serif; margin: 15px; color: #1e293b; font-size: 11px; } .header { border-bottom: 2px solid #991b1b; padding-bottom: 10px; margin-bottom: 15px; } .title { font-size: 18px; font-weight: bold; } .meta-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; font-size: 10px; } .meta-table td { padding: 4px; border: 1px solid #cbd5e1; } .main-table { width: 100%; border-collapse: collapse; font-size: 10px; } .main-table th { background-color: #f1f5f9; padding: 6px; border: 1px solid #cbd5e1; font-weight: bold; } .main-table td { padding: 5px; border: 1px solid #e2e8f0; }</style></head><body>`;
+            htmlWord += `<div class="header"><div class="title">Relatório Técnico de Rendimento de Miúdos (Suínos)</div><div>Frigorífico</div></div>`;
+            htmlWord += `<table class="meta-table"><tr><td><strong>Lote:</strong> ${loteNome}</td></tr><tr><td><strong>Total Abatido:</strong> ${totalAbateVal} suínos</td><td><strong>Desviado:</strong> ${desviadosVal} suínos</td></tr><tr><td><strong>Abate Efetivo:</strong> ${efetivosVal} suínos</td><td><strong>Responsável:</strong> ${respVal}</td></tr><tr><td><strong>Data:</strong> ${dataDoc}</td><td></td></tr></table>`;
+            htmlWord += `<p><strong>Resumo:</strong> Peso Meta Geral de ${totalMetaKg} kg, atingindo o Peso Real Geral de ${totalRealKg} kg (${porcGeral} realizado).</p>`;
+            htmlWord += `<table class="main-table"><thead><tr><th>Produto</th><th>Meta/Cabeça (g)</th><th>Meta (kg)</th><th>Real (kg)</th><th>Média Real (g)</th></tr></thead><tbody>`;
+            
+            let efetivosInt = totalAbate - desviadosInspecao;
+            dadosMiudos.forEach(item => {
+                const rGramas = (efetivosInt > 0 && item.real > 0) ? ((item.real * 1000) / efetivosInt).toFixed(0) : 0;
+                htmlWord += `<tr><td>${item.nome}</td><td>${item.mediaCabecaGramas} g</td><td>${item.meta.toFixed(1)} kg</td><td>${item.real.toFixed(1)} kg</td><td>${rGramas} g</td></tr>`;
+            });
+            
+            htmlWord += `</tbody></table></body></html>`;
+            const blob = new Blob(['\ufeff' + htmlWord], { type: 'application/msword;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a'); link.href = url; link.download = `Relatorio_Miudos_Suinos_${loteNome}.doc`;
+            document.body.appendChild(link); link.click(); document.body.removeChild(link);
+            mostrarToast("Ficheiro Word de página única exportado!");
+        }
+
+        // SALVAR COMO IMAGEM (PNG) OTIMIZADO PARA SMARTPHONES E TAMANHO INTEGRAL
+        function exportarRelatorioImagem() {
+            const elementoTratado = gerarDocumentoLimpoParaExportar();
+            
+            // Estiliza o elemento temporário em tela cheia fora de visão
+            elementoTratado.style.position = "absolute";
+            elementoTratado.style.top = "0";
+            elementoTratado.style.left = "-9999px";
+            document.body.appendChild(elementoTratado);
+
+            const loteNome = document.getElementById('lote-id').value || "LOTE";
+            mostrarToast("A renderizar imagem de alta resolução...");
+
+            setTimeout(() => {
+                html2canvas(elementoTratado, {
+                    scale: 2.5, // Duplica a qualidade para não embaçar ao dar zoom no smartphone
+                    useCORS: true,
+                    backgroundColor: "#ffffff",
+                    logging: false
+                }).then(canvas => {
+                    const link = document.createElement('a');
+                    link.download = `Relatorio_Miudos_Suinos_${loteNome}.png`;
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                    
+                    document.body.removeChild(elementoTratado);
+                    mostrarToast("Imagem PNG descarregada com sucesso!");
+                }).catch(err => {
+                    console.error("Erro na exportação de imagem:", err);
+                    document.body.removeChild(elementoTratado);
+                    mostrarToast("Erro ao processar imagem.");
+                });
+            }, 100);
+        }
+    </script>
+</body>
+</html>
+
+```
